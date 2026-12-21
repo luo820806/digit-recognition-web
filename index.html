@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>数字识别 · Digit Recognition</title>
+  <meta name="description" content="在浏览器里手写一个 0 到 9 的数字，由 C 语言训练的 BP 神经网络（784 → 128 → 10）即时给出预测与概率分布。">
+  <meta name="theme-color" content="#203954">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="手写数字识别 · Digit Recognition">
+  <meta property="og:description" content="手写一个数字，查看 BP 神经网络的判断与 0 – 9 的概率分布。模型完全在浏览器内运行。">
+  <meta property="og:image" content="art/violet.webp">
+  <link rel="icon" href="art/seal.svg">
+  <link rel="preload" as="image" href="art/violet.webp">
+  <link rel="stylesheet" href="css/style.css">
+  <script defer src="js/model.js"></script>
+  <script defer src="js/inference.js"></script>
+  <script defer src="js/preprocess.js"></script>
+  <script defer src="js/app.js"></script>
+</head>
+<body>
+<noscript><p style="padding:24px;font:16px/1.8 'Microsoft YaHei',sans-serif">这个页面需要 JavaScript 才能运行识别模型，请在浏览器设置中启用后刷新。</p></noscript>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="feather" viewBox="0 0 24 24"><path d="M3 21 17 7M6 18c-3-6 4-15 16-16 0 4-1 7-4 10l-5 1 2.5 1.5Q12 18 6 18Z"/></symbol>
+  <symbol id="undo" viewBox="0 0 24 24"><path d="m9 4-6 6 6 6M3 10h11a7 7 0 0 1 7 7v2"/></symbol>
+  <symbol id="bin" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></symbol>
+  <symbol id="history" viewBox="0 0 24 24"><path d="M3 5v5h5M3 10a9 9 0 1 1 1 7M12 7v5l3 2"/></symbol>
+  <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.4 12 14m0 3h.01"/></symbol>
+  <symbol id="art" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 4-4 2.5 2.5L16 11l5 5"/></symbol>
+  <symbol id="letter" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="1.6"/><path d="m3 6 9 7 9-7m-18 12 6-6m12 6-6-6"/></symbol>
+  <symbol id="seal" viewBox="0 0 24 24"><circle cx="12" cy="9" r="6.8"/><path d="m7.5 14-2 7 4-1.5 2 2 1-5.5m4-2 2 7-4-1.5-1.8 1.7M9 9l2 2 4-4"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+  <symbol id="nib" viewBox="0 0 24 24"><path d="m3 21 3-12 8-3 4 4-3 8-12 3Zm0 0 6.8-6.8M13 5l3-3 6 6-3 3Z"/><circle cx="11" cy="13" r="1.6"/></symbol>
+</svg>
+<aside id="cover" aria-label="紫罗兰永恒花园主题插画">
+  <img id="illustration" src="art/violet.webp" alt="薇尔莉特手持信封，身后是湖畔花园">
+  <div class="frame"></div>
+  <div class="brand">
+    <img src="art/wings.svg" alt="">
+    <div>数字识别</div>
+    <em lang="en">Digit Recognition</em>
+  </div>
+  <button id="gallery-btn"><svg><use href="#art"/></svg>更换插画</button>
+</aside>
+<main>
+  <div class="desk">
+    <header>
+      <div><div class="edition" lang="en">VIOLET EVERGARDEN</div>
+      <h1>手写数字识别</h1></div>
+      <nav><span id="status" role="status">加载模型…</span>
+      <button id="history-btn"><svg><use href="#history"/></svg>识别记录</button></nav>
+    </header>
+    <div class="divider"><i></i></div>
+    <div class="columns">
+      <section class="write">
+        <div class="row">
+          <h2><svg><use href="#nib"/></svg>手写画板</h2>
+          <button id="undo-btn" title="撤销上一笔 (Ctrl+Z)" disabled><svg><use href="#undo"/></svg>撤销</button>
+          <button id="clear-btn" disabled><svg><use href="#bin"/></svg>清空</button>
+        </div>
+        <div class="paper">
+          <span class="corner"></span><span class="corner"></span><span class="corner"></span><span class="corner"></span>
+          <div id="canvas-hint">
+            <svg viewBox="0 0 76 65" aria-hidden="true"><path fill="currentColor" stroke="none" d="M13 58Q21 29 32 18Q44 4 68 2L61 13l-8 3 6 .3-7 9-10 3 7 .3-8 8-10 2 6 1-14 6Q38 25 55 13 38 21 13 58Z"/><path d="M3 61q49-10 28-3t30-1m4 0h5"/></svg>
+            <span>在此写下一个数字</span>
+            <small>0 – 9</small>
+          </div>
+          <canvas width="384" height="384" id="drawing-canvas" aria-label="用鼠标或手指书写一个 0 到 9 的数字"></canvas>
+        </div>
+        <label class="brush" for="brush-size">笔画粗细
+          <input id="brush-size" type="range" min="10" max="46" step="2" value="28">
+          <output id="brush-value" for="brush-size">28 px</output>
+        </label>
+        <button id="predict-btn" class="primary" title="按 Enter 识别"><svg><use href="#letter"/></svg><span>开始识别</span></button>
+        <p id="message" role="alert" hidden></p>
+      </section>
+      <section class="results">
+        <div class="row"><h2><svg><use href="#seal"/></svg>识别结果</h2></div>
+        <div class="summary">
+          <div class="reading" aria-live="polite">
+            <div><strong id="digit">–</strong><small>预测数字</small></div>
+            <div><strong id="confidence">–</strong><small>置信度</small></div>
+          </div>
+          <div class="preview"><canvas id="preview-canvas" width="28" height="28" aria-label="神经网络的灰度输入"></canvas><small>28 × 28 输入</small></div>
+        </div>
+        <h3>概率分布</h3>
+        <ol id="probabilities" start="0"></ol>
+      </section>
+    </div>
+    <footer><span>BP 神经网络 <b>·</b> 784 <b>→</b> 128 <b>→</b> 10</span>
+      <button id="help-btn"><svg><use href="#help"/></svg>使用说明</button>
+    </footer>
+  </div>
+</main>
+<dialog id="modal" aria-labelledby="modal-title">
+  <div class="row"><h2 id="modal-title"></h2><button id="close-btn" aria-label="关闭"><svg><use href="#close"/></svg></button></div>
+  <div id="gallery" hidden>
+    <div id="choices"></div>
+    <p>封面插画为 AI 创作，仅作装饰。</p>
+  </div>
+  <div id="records" hidden>
+    <div id="entries"></div>
+    <div class="row"><small>本页保留最近 20 次识别</small><button id="forget">清空记录</button></div>
+  </div>
+  <div id="guide" hidden>
+    <h3>写下一个数字</h3><p>用鼠标、手写笔或手指，在画板中间写一个 0 到 9 的数字，尽量占据画板高度的三分之二。可用 Ctrl + Z 撤销上一笔。</p>
+    <h3>查看模型的判断</h3><p>点击「开始识别」或按 Enter。画板会将笔迹裁剪、缩放并居中，预览里显示的 28 × 28 像素就是神经网络收到的输入。置信度是模型给预测数字的概率。</p>
+    <h3>找回上次的笔迹</h3><p>点击「识别记录」中的一条记录，即可恢复画板和结果。刷新或关闭页面后记录消失。</p>
+    <p>识别完全在浏览器内完成：C 语言训练出的 BP 网络权重被原样打包进页面，不需要服务器，笔迹也不会离开这台设备。</p>
+  </div>
+</dialog>
+</body>
+</html>
